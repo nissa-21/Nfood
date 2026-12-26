@@ -1,0 +1,303 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---- Helpers ----
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function hasTokenEmail() {
+      return isSignedIn()
+        && 'email' in request.auth.token
+        && request.auth.token.email is string;
+    }
+
+    function hasVerifiedEmail() {
+      return hasTokenEmail()
+        && 'email_verified' in request.auth.token
+        && request.auth.token.email_verified == true;
+    }
+
+    function isGoogleSignedIn() {
+      return isSignedIn()
+        && 'firebase' in request.auth.token
+        && (
+          ('sign_in_provider' in request.auth.token.firebase && request.auth.token.firebase.sign_in_provider == 'google.com')
+          || ('identities' in request.auth.token.firebase && 'google.com' in request.auth.token.firebase.identities)
+        );
+    }
+
+    function isMasterAdmin() {
+      return hasTokenEmail()
+        && request.auth.token.email.lower() in ['org.nissa@gmail.com', 'orgnissa@gmail.com']
+        && (hasVerifiedEmail() || isGoogleSignedIn());
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 3
+        && id.size() <= 100
+        && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function isSafeUrl(url) {
+      return url is string
+        && url.size() <= 600
+        && (url == '' || url.lower().matches('^https?://.+') || url.matches('^/.+'));
+    }
+
+    function isValidSlug(slug) {
+      return slug is string
+        && slug.size() >= 2
+        && slug.size() <= 80
+        && slug.matches('^[a-z0-9]+(-[a-z0-9]+)*$');
+    }
+
+    function isValidWhatsappOrEmpty(phone) {
+      return phone is string
+        && (
+          phone == ''
+          || (phone.size() >= 8 && phone.size() <= 15 && phone.matches('^[0-9]{8,15}$'))
+        );
+    }
+
+    function isOwnerOfStoreData(storeData) {
+      return isSignedIn()
+        && (
+          ('ownerUid' in storeData && storeData.ownerUid == request.auth.uid)
+          || (
+            hasTokenEmail()
+            && (hasVerifiedEmail() || isGoogleSignedIn())
+            && 'ownerEmail' in storeData
+            && storeData.ownerEmail is string
+            && storeData.ownerEmail.lower() == request.auth.token.email.lower()
+          )
+        );
+    }
+
+    function isStoreOwner(storeId) {
+      return isSignedIn()
+        && isValidId(storeId)
+        && exists(/databases/$(database)/documents/stores/$(storeId))
+        && isOwnerOfStoreData(get(/databases/$(database)/documents/stores/$(storeId)).data);
+    }
+
+    // ---- Validation Schemas ----
+    function isValidStore(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'slug', 'description', 'logo', 'banner',
+          'whatsapp', 'address', 'hours', 'status', 'ownerEmail', 'ownerUid', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'slug', 'description', 'logo', 'banner',
+          'whatsapp', 'address', 'hours', 'status', 'plan', 'trialEndsAt',
+          'ownerEmail', 'ownerUid', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 100
+        && isValidSlug(data.slug)
+        && data.description is string && data.description.size() <= 500
+        && isSafeUrl(data.logo)
+        && isSafeUrl(data.banner)
+        && isValidWhatsappOrEmpty(data.whatsapp)
+        && data.address is string && data.address.size() <= 200
+        && data.hours is string && data.hours.size() <= 120
+        && data.status in ['active', 'suspended']
+        && (!('plan' in data) || data.plan in ['trial', 'paid'])
+        && (!('trialEndsAt' in data) || data.trialEndsAt is number)
+        && data.ownerEmail is string && data.ownerEmail.size() >= 5 && data.ownerEmail.size() <= 200
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
+        && data.createdAt is number;
+    }
+
+    function isValidCategory(data) {
+      return data.keys().hasAll(['id', 'storeId', 'name'])
+        && data.keys().hasOnly(['id', 'storeId', 'name'])
+        && isValidId(data.id)
+        && isValidId(data.storeId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 60;
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll(['id', 'storeId', 'categoryId', 'name', 'description', 'price', 'image', 'available'])
+        && data.keys().hasOnly(['id', 'storeId', 'categoryId', 'name', 'description', 'price', 'image', 'available'])
+        && isValidId(data.id)
+        && isValidId(data.storeId)
+        && isValidId(data.categoryId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.description is string && data.description.size() <= 500
+        && data.price is number && data.price > 0 && data.price <= 10000000
+        && isSafeUrl(data.image)
+        && data.available is bool;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'id', 'storeId', 'customerName', 'customerPhone',
+          'deliveryAddress', 'items', 'total', 'status', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'storeId', 'customerName', 'customerPhone',
+          'deliveryAddress', 'notes', 'items', 'total', 'status', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.storeId)
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100
+        && data.customerPhone is string && data.customerPhone.size() >= 6 && data.customerPhone.size() <= 30
+        && data.deliveryAddress is string && data.deliveryAddress.size() >= 3 && data.deliveryAddress.size() <= 240
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 400))
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 50
+        && data.items[0] is map
+        && data.total is number && data.total > 0 && data.total <= 100000000
+        && data.status in ['pending', 'preparing', 'ready', 'delivered', 'cancelled']
+        && data.createdAt is number;
+    }
+
+    function isValidSettings(data) {
+      return data.keys().hasAll(['heroTitle', 'heroSubtitle', 'heroBanner', 'monthlyPrice'])
+        && data.keys().hasOnly(['heroTitle', 'heroSubtitle', 'heroBanner', 'monthlyPrice', 'adminWhatsapp', 'updatedAt'])
+        && data.heroTitle is string && data.heroTitle.size() >= 3 && data.heroTitle.size() <= 140
+        && data.heroSubtitle is string && data.heroSubtitle.size() >= 5 && data.heroSubtitle.size() <= 400
+        && isSafeUrl(data.heroBanner)
+        && data.monthlyPrice is number && data.monthlyPrice >= 0 && data.monthlyPrice <= 100000
+        && (!('adminWhatsapp' in data) || isValidWhatsappOrEmpty(data.adminWhatsapp))
+        && (!('updatedAt' in data) || data.updatedAt is number);
+    }
+
+    // ---- Startup Connection Check ----
+    match /test/connection {
+      allow get: if true;
+      allow write: if false;
+    }
+
+    // ---- Platform Landing Settings (CMS & Payment Contact) ----
+    match /settings/{settingId} {
+      allow get: if settingId == 'landing';
+      allow list: if false;
+      allow create, update: if isSignedIn()
+        && settingId == 'landing'
+        && isMasterAdmin()
+        && isValidSettings(request.resource.data);
+      allow delete: if false;
+    }
+
+    // ---- Food Stores ----
+    match /stores/{storeId} {
+      allow get: if isValidId(storeId);
+      allow list: if true;
+
+      // New stores always start active with a 15-day free trial (max 16 days buffer for clock skew).
+      allow create: if isSignedIn()
+        && isValidId(storeId)
+        && request.resource.data.id == storeId
+        && isValidStore(request.resource.data)
+        && request.resource.data.status == 'active'
+        && request.resource.data.plan == 'trial'
+        && 'trialEndsAt' in request.resource.data
+        && request.resource.data.trialEndsAt > request.time.toMillis()
+        && request.resource.data.trialEndsAt <= request.time.toMillis() + 1382400000
+        && request.resource.data.ownerUid == request.auth.uid
+        && (
+          !('email' in request.auth.token)
+          || !(request.auth.token.email is string)
+          || request.resource.data.ownerEmail.lower() == request.auth.token.email.lower()
+        );
+
+      // Store owners can only edit public profile fields; never status, plan, or trialEndsAt.
+      allow update: if isSignedIn()
+        && isValidId(storeId)
+        && request.resource.data.id == storeId
+        && isValidStore(request.resource.data)
+        && (
+          isMasterAdmin()
+          || (
+            isOwnerOfStoreData(resource.data)
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['name', 'slug', 'description', 'logo', 'banner', 'whatsapp', 'address', 'hours'])
+          )
+        );
+
+      allow delete: if isSignedIn()
+        && isValidId(storeId)
+        && (isMasterAdmin() || isOwnerOfStoreData(resource.data));
+    }
+
+    // ---- Menu Categories ----
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId);
+      allow list: if true;
+
+      allow create: if isSignedIn()
+        && isValidId(categoryId)
+        && request.resource.data.id == categoryId
+        && isValidCategory(request.resource.data)
+        && (isMasterAdmin() || isStoreOwner(request.resource.data.storeId));
+
+      allow update: if isSignedIn()
+        && isValidId(categoryId)
+        && request.resource.data.id == categoryId
+        && request.resource.data.storeId == resource.data.storeId
+        && isValidCategory(request.resource.data)
+        && (isMasterAdmin() || isStoreOwner(resource.data.storeId));
+
+      allow delete: if isSignedIn()
+        && isValidId(categoryId)
+        && (isMasterAdmin() || isStoreOwner(resource.data.storeId));
+    }
+
+    // ---- Menu Products ----
+    match /products/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if true;
+
+      allow create: if isSignedIn()
+        && isValidId(productId)
+        && request.resource.data.id == productId
+        && isValidProduct(request.resource.data)
+        && (isMasterAdmin() || isStoreOwner(request.resource.data.storeId));
+
+      allow update: if isSignedIn()
+        && isValidId(productId)
+        && request.resource.data.id == productId
+        && request.resource.data.storeId == resource.data.storeId
+        && isValidProduct(request.resource.data)
+        && (isMasterAdmin() || isStoreOwner(resource.data.storeId));
+
+      allow delete: if isSignedIn()
+        && isValidId(productId)
+        && (isMasterAdmin() || isStoreOwner(resource.data.storeId));
+    }
+
+    // ---- Orders ----
+    // Public get/list supports live order tracking without customer login.
+    // Before broad public launch, restrict `list` to store owners and admin
+    // so customer phone numbers and addresses cannot be enumerated.
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId);
+      allow list: if true;
+
+      allow create: if isValidId(orderId)
+        && request.resource.data.id == orderId
+        && isValidOrder(request.resource.data)
+        && request.resource.data.status == 'pending'
+        && exists(/databases/$(database)/documents/stores/$(request.resource.data.storeId))
+        && get(/databases/$(database)/documents/stores/$(request.resource.data.storeId)).data.status == 'active';
+
+      allow update: if isSignedIn()
+        && isValidId(orderId)
+        && (isMasterAdmin() || isStoreOwner(resource.data.storeId))
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status in ['pending', 'preparing', 'ready', 'delivered', 'cancelled'];
+
+      allow delete: if isSignedIn()
+        && isValidId(orderId)
+        && (isMasterAdmin() || isStoreOwner(resource.data.storeId));
+    }
+
+    // ---- Default Deny ----
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

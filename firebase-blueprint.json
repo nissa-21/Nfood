@@ -1,0 +1,108 @@
+{
+  "entities": {
+    "SaasSettings": {
+      "title": "SaasSettings",
+      "description": "Public landing page and contact configuration for N-Food food store platform.",
+      "type": "object",
+      "properties": {
+        "heroTitle": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "heroSubtitle": { "type": "string", "minLength": 5, "maxLength": 400 },
+        "heroBanner": { "type": "string", "maxLength": 600 },
+        "monthlyPrice": { "type": "number" },
+        "adminWhatsapp": { "type": "string", "maxLength": 15, "pattern": "^([0-9]{8,15})?$" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["heroTitle", "heroSubtitle", "heroBanner", "monthlyPrice"]
+    },
+    "Store": {
+      "title": "Store",
+      "description": "A food delivery store owned by a verified Google merchant with a 15-day free trial.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 3, "maxLength": 100, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "slug": { "type": "string", "minLength": 2, "maxLength": 80, "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+        "description": { "type": "string", "maxLength": 500 },
+        "logo": { "type": "string", "maxLength": 600 },
+        "banner": { "type": "string", "maxLength": 600 },
+        "whatsapp": { "type": "string", "maxLength": 15, "pattern": "^([0-9]{8,15})?$" },
+        "address": { "type": "string", "maxLength": 200 },
+        "hours": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["active", "suspended"] },
+        "plan": { "type": "string", "enum": ["trial", "paid"] },
+        "trialEndsAt": { "type": "number" },
+        "ownerEmail": { "type": "string", "minLength": 5, "maxLength": 200 },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["id", "name", "slug", "description", "logo", "banner", "whatsapp", "address", "hours", "status", "ownerEmail", "ownerUid", "createdAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "A menu category belonging to a specific food store.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 3, "maxLength": 100, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "storeId": { "type": "string", "minLength": 3, "maxLength": 100, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 60 }
+      },
+      "required": ["id", "storeId", "name"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "A food menu item belonging to a specific food store.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 3, "maxLength": 100, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "storeId": { "type": "string", "minLength": 3, "maxLength": 100, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "categoryId": { "type": "string", "minLength": 3, "maxLength": 100, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 500 },
+        "price": { "type": "number" },
+        "image": { "type": "string", "maxLength": 600 },
+        "available": { "type": "boolean" }
+      },
+      "required": ["id", "storeId", "categoryId", "name", "description", "price", "image", "available"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "A food order placed by a consumer for a store.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 3, "maxLength": 100, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "storeId": { "type": "string", "minLength": 3, "maxLength": 100, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "customerPhone": { "type": "string", "minLength": 6, "maxLength": 30 },
+        "deliveryAddress": { "type": "string", "minLength": 3, "maxLength": 240 },
+        "notes": { "type": "string", "maxLength": 400 },
+        "items": { "type": "array" },
+        "total": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "preparing", "ready", "delivered", "cancelled"] },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["id", "storeId", "customerName", "customerPhone", "deliveryAddress", "items", "total", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SaasSettings" },
+      "description": "Platform landing configuration (only 'landing' document used)."
+    },
+    "/stores/{storeId}": {
+      "schema": { "$ref": "#/entities/Store" },
+      "description": "Registered food delivery stores."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Menu categories referencing parent storeId."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Menu products referencing parent storeId."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Consumer orders referencing parent storeId."
+    }
+  }
+}

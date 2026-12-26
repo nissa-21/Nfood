@@ -1,0 +1,68 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isGoogleSignedIn() {
+      return isSignedIn()
+        && 'firebase' in request.auth.token
+        && (
+          ('sign_in_provider' in request.auth.token.firebase && request.auth.token.firebase.sign_in_provider == 'google.com')
+          || ('identities' in request.auth.token.firebase && 'google.com' in request.auth.token.firebase.identities)
+        );
+    }
+
+    function hasVerifiedOrGoogleEmail() {
+      return isSignedIn()
+        && 'email' in request.auth.token
+        && request.auth.token.email is string
+        && (
+          ('email_verified' in request.auth.token && request.auth.token.email_verified == true)
+          || isGoogleSignedIn()
+        );
+    }
+
+    function isMasterAdmin() {
+      return hasVerifiedOrGoogleEmail()
+        && request.auth.token.email.lower() in ['org.nissa@gmail.com', 'orgnissa@gmail.com'];
+    }
+
+    function isStoreOwner(storeId) {
+      return isSignedIn()
+        && firestore.exists(/databases/(default)/documents/stores/$(storeId))
+        && (
+          firestore.get(/databases/(default)/documents/stores/$(storeId)).data.ownerUid == request.auth.uid
+          || (
+            hasVerifiedOrGoogleEmail()
+            && 'ownerEmail' in firestore.get(/databases/(default)/documents/stores/$(storeId)).data
+            && firestore.get(/databases/(default)/documents/stores/$(storeId)).data.ownerEmail.lower() == request.auth.token.email.lower()
+          )
+        );
+    }
+
+    function isValidImageUpload() {
+      return request.resource != null
+        && request.resource.size > 0
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+
+    match /stores/{storeId}/{allPaths=**} {
+      allow read: if true;
+      allow write: if (isMasterAdmin() || isStoreOwner(storeId)) && isValidImageUpload();
+      allow delete: if isMasterAdmin() || isStoreOwner(storeId);
+    }
+
+    match /platform/{allPaths=**} {
+      allow read: if true;
+      allow write: if isMasterAdmin() && isValidImageUpload();
+      allow delete: if isMasterAdmin();
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

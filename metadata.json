@@ -1,0 +1,6 @@
+{
+  "name": "N-Food SaaS Platform",
+  "description": "SaaS platform for food delivery stores with custom URLs, merchant admin panels, WhatsApp ordering, and super admin subscription control.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
