@@ -1,49 +1,44 @@
-# N-Food — Publicación en GitHub Pages
+# N-Food — Publicación en GitHub Pages (`nissa-21/N-FOOD`)
 
-Este proyecto ya incluye la versión compilada y lista para funcionar en la carpeta **`docs/`** (sin necesidad de compilar nada ni instalar Node.js), además del flujo automático de **GitHub Actions**.
+Este proyecto está preparado para funcionar en **GitHub Pages** tanto en subruta (`https://nissa-21.github.io/N-FOOD/`) como en dominio propio.
 
-## Opción 1: La más rápida (subir el `.zip` y listo)
+## Importante al subir el `.zip`
 
-1. Descomprimí el `.zip` y subí todo su contenido a tu repositorio en GitHub (asegurate de que la carpeta **`docs/`** esté subida con `index.html`, `404.html`, `.nojekyll` y `assets/`).
-2. En tu repositorio entrá a **Settings → Pages**.
-3. En **Build and deployment → Source** elegí **Deploy from a branch**.
-4. En **Branch** elegí **`main`** (o `master`) y en carpeta elegí **`/docs`**.
-5. Tocá **Save** y esperá 1 minuto.
+Asegurate de subir **todas las carpetas**, no solo los archivos sueltos de la raíz:
+- **`docs/`** (ya trae la web compilada lista para funcionar)
+- **`src/`**
+- **`public/`**
+- **`.github/workflows/deploy.yml`**
 
-> No elijas `/ (root)`: la raíz contiene el código fuente (`src/main.tsx`) y por eso se ve en blanco.
+> Si subís archivos arrastrando en la web de GitHub, es muy común que se omitan las carpetas o `.github`. Lo más confiable es usar **el botón GitHub de AI Studio**, **GitHub Desktop** o `git push`.
 
-## Opción 2: Automática con GitHub Actions
+## Opción 1: Usar la versión ya compilada en `/docs` (más rápida)
 
-Si subís el repo usando Git o sincronización directa con GitHub (con `.github/workflows/deploy.yml`):
+1. En tu repositorio entrá a **Settings → Pages → Build and deployment**.
+2. En **Source** elegí **Deploy from a branch**.
+3. En **Branch** elegí **`main`** y en carpeta elegí **`/docs`**.
+4. Tocá **Save** y esperá 1 minuto.
 
-1. Entrá a **Settings → Pages → Build and deployment → Source** y elegí **GitHub Actions**.
-2. En la pestaña **Actions**, ejecutá **Deploy to GitHub Pages**.
+> Nunca elijas `/ (root)`: el `index.html` de la raíz es el código fuente (`/src/main.tsx`) y por eso la página se ve en blanco.
 
-## Paso obligatorio en Firebase
+## Opción 2: Compilación automática con GitHub Actions
 
-Para que funcione el inicio de sesión con Google en tu dominio de GitHub Pages:
+1. En **Settings → Pages → Build and deployment → Source** elegí **GitHub Actions**.
+2. En la pestaña **Actions** ejecutá **Deploy to GitHub Pages**.
 
-1. Abrí **Firebase Console → proyecto `nissa-57f85` → Authentication → Settings → Authorized domains**.
-2. Agregá tu dominio **sin `https://` y sin barras** (por ejemplo: `tuusuario.github.io` o tu dominio personalizado).
+## Paso obligatorio en Firebase Authentication
 
-## Reglas de Firebase
+1. Abrí **Firebase Console → `nissa-57f85` → Authentication → Settings → Authorized domains**.
+2. Agregá **`nissa-21.github.io`** (sin `https://` y sin `/N-FOOD`).
 
-Si todavía no las publicaste, copiá las reglas **en inglés** (desactivando el traductor automático del navegador):
+## Rutas en GitHub Pages
 
-- `firestore.rules` → **Firestore Database → Reglas**
-- `storage.rules` → **Storage → Reglas**
+- Portada: `https://nissa-21.github.io/N-FOOD/`
+- Tienda pública: `https://nissa-21.github.io/N-FOOD/#/nombre-del-local`
+- Seguimiento de pedido: `https://nissa-21.github.io/N-FOOD/#/order/ID`
+- Super Admin: `https://nissa-21.github.io/N-FOOD/#/admin`
 
-## Rutas principales
-
-- Portada: `https://tuusuario.github.io/tu-repo/`
-- Panel de local: botón **Mi tienda**
-- Tienda pública: `https://tuusuario.github.io/tu-repo/#/nombre-del-local`
-- Seguimiento de pedido: `https://tuusuario.github.io/tu-repo/#/order/ID`
-- Panel administrador: `https://tuusuario.github.io/tu-repo/#/admin`
-
-## Si editás el código en el futuro
-
-Para volver a actualizar `docs/` desde tu computadora:
+## Si editás el código más adelante
 
 ```bash
 npm install
