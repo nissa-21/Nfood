@@ -43,8 +43,19 @@ service cloud.firestore {
 
     function isSafeUrl(url) {
       return url is string
-        && url.size() <= 600
-        && (url == '' || url.lower().matches('^https?://.+') || url.matches('^/.+'));
+        && (
+          (url.size() <= 2000 && (url == '' || url.lower().matches('^https?://.+') || url.matches('^/.+')))
+          || (
+            url.size() >= 30
+            && url.size() <= 450000
+            && (
+              url[0:23] == 'data:image/jpeg;base64,'
+              || url[0:22] == 'data:image/jpg;base64,'
+              || url[0:22] == 'data:image/png;base64,'
+              || url[0:23] == 'data:image/webp;base64,'
+            )
+          )
+        );
     }
 
     function isValidSlug(slug) {

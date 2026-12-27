@@ -16,6 +16,15 @@
   </head>
   <body class="bg-[#FAF7F2] text-[#1C1917] antialiased selection:bg-orange-200 selection:text-stone-900">
     <div id="root"></div>
+    <!-- GITHUB_PAGES_ROOT_REDIRECT_START -->
+    <script>
+      (function () {
+        if (/\.github\.io$/i.test(window.location.hostname)) {
+          window.location.replace('./github-pages-index.html' + window.location.search + window.location.hash);
+        }
+      })();
+    </script>
+    <!-- GITHUB_PAGES_ROOT_REDIRECT_END -->
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
