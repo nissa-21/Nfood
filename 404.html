@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>N-Food</title>
+    <script>
+      (function () {
+        var loc = window.location;
+        var path = loc.pathname || '/';
+        var isGithubPages = /\.github\.io$/i.test(loc.hostname);
+        var segments = path.split('/').filter(Boolean);
+        var base = '/';
+        var routeSegments = segments;
+
+        if (isGithubPages && segments.length > 0 && segments[0] !== 'admin' && segments[0] !== 'order') {
+          base = '/' + segments[0] + '/';
+          routeSegments = segments.slice(1);
+        }
+
+        var route = '/' + routeSegments.join('/');
+        var params = new URLSearchParams(loc.search || '');
+        params.set('__route', route);
+        loc.replace(loc.origin + base + '?' + params.toString() + (loc.hash || ''));
+      })();
+    </script>
+  </head>
+  <body></body>
+</html>

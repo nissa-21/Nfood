@@ -1,29 +1,32 @@
-# N-Food — GitHub Pages (`https://nissa-21.github.io/N-FOOD/`)
+# N-Food — GitHub Pages y dominio propio (`n-food.ar`)
 
-## Publicar subiendo solo los archivos del `.zip` (SIN carpetas, SIN renombrar nada)
+## Publicar subiendo solo archivos sueltos (SIN carpetas, SIN `.html` en la URL)
 
 1. Descargá el `.zip` y descomprimilo.
-2. Subí los archivos sueltos de la raíz a **`github.com/nissa-21/N-FOOD`** (asegurate de incluir **`index.html`** y **`github-pages-index.html`**). **No hace falta subir ninguna carpeta ni renombrar nada.**
+2. Ignorá las carpetas y subí **estos 3 archivos sueltos** a tu repositorio (reemplazando los viejos):
+   - **`index.html`**
+   - **`github-pages-index.html`**
+   - **`404.html`**
+   (y **`storage.rules`** / **`firestore.rules`** si los guardás ahí).
 3. En **Settings → Pages → Build and deployment**:
    - **Source:** `Deploy from a branch`
    - **Branch:** `main`
    - **Folder:** `/ (root)`
    - Tocá **Save**.
-4. Esperá 1 minuto y abrí **`https://nissa-21.github.io/N-FOOD/`**.
 
-## Configuración obligatoria en Firebase (`nissa-57f85`)
+## URLs limpias (sin `.html` y sin `#`)
 
-1. **Dominio autorizado (login con Google):**
-   - **Authentication → Settings → Authorized domains** → agregá **`nissa-21.github.io`** (sin `https://` y sin `/N-FOOD`).
-2. **Reglas de Firestore (necesarias para guardar fotos de productos incluso sin Firebase Storage):**
-   - **Firestore Database → Reglas** → pegá el contenido de **`firestore.rules`** en **inglés** (desactivá el traductor automático del navegador) y tocá **Publicar**.
-3. **Firebase Storage (opcional):**
-   - Si tenés Storage activado, pegá **`storage.rules`** en **Storage → Reglas**.
-   - Si **no** tenés Storage activado (plan gratuito Spark), la app optimiza y guarda las fotos automáticamente directo en Firestore.
+- En GitHub Pages:
+  - Portada: `https://nissa-21.github.io/Nfood/`
+  - Super Admin: `https://nissa-21.github.io/Nfood/admin`
+  - Tienda pública: `https://nissa-21.github.io/Nfood/nombre-del-local`
+- Cuando conectes tu dominio propio **`n-food.ar`**:
+  - Portada: `https://n-food.ar/`
+  - Super Admin: `https://n-food.ar/admin`
+  - Tienda pública: `https://n-food.ar/nombre-del-local`
 
-## Si editás el código más adelante
+## Configuración en Firebase (`nissa-57f85`)
 
-```bash
-npm install
-npm run build:pages
-```
+1. **Authentication → Settings → Authorized domains:** agregá **`nissa-21.github.io`** (y cuando lo actives, **`n-food.ar`**).
+2. **Firestore Database → Reglas:** publicá **`firestore.rules`** en **inglés** (desactivando el traductor de Chrome).
+3. **Storage → Reglas:** opcional si activás Firebase Storage (`storage.rules`). Si no, las fotos se guardan optimizadas en Firestore.

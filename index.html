@@ -13,15 +13,79 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <script>
+      (function () {
+        var params = new URLSearchParams(window.location.search || '');
+        var restored = params.get('__route');
+        if (restored) {
+          params.delete('__route');
+          var base = '/';
+          if (/\.github\.io$/i.test(window.location.hostname)) {
+            var segs = (window.location.pathname || '/').split('/').filter(Boolean);
+            if (segs.length > 0 && segs[0] !== 'admin' && segs[0] !== 'order') {
+              base = '/' + segs[0];
+            }
+          }
+          var cleanRoute = restored.charAt(0) === '/' ? restored : '/' + restored;
+          var targetPath = base === '/' ? cleanRoute : base + (cleanRoute === '/' ? '/' : cleanRoute);
+          var qs = params.toString();
+          window.history.replaceState(null, '', targetPath + (qs ? '?' + qs : '') + (window.location.hash || ''));
+        }
+      })();
+    </script>
   </head>
   <body class="bg-[#FAF7F2] text-[#1C1917] antialiased selection:bg-orange-200 selection:text-stone-900">
     <div id="root"></div>
     <!-- GITHUB_PAGES_ROOT_REDIRECT_START -->
     <script>
       (function () {
-        if (/\.github\.io$/i.test(window.location.hostname)) {
-          window.location.replace('./github-pages-index.html' + window.location.search + window.location.hash);
+        var host = window.location.hostname || '';
+        var isLocalOrPreview =
+          host === 'localhost' ||
+          host === '127.0.0.1' ||
+          /\.run\.app$/i.test(host) ||
+          /\.ai\.studio$/i.test(host);
+        if (isLocalOrPreview) return;
+
+        var base = '/';
+        if (/\.github\.io$/i.test(host)) {
+          var segs = (window.location.pathname || '/').split('/').filter(Boolean);
+          if (segs.length > 0 && segs[0] !== 'admin' && segs[0] !== 'order') {
+            base = '/' + segs[0] + '/';
+          }
         }
+
+        fetch(base + 'github-pages-index.html', { cache: 'no-store' })
+          .then(function (res) {
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return res.text();
+          })
+          .then(function (htmlText) {
+            var doc = new DOMParser().parseFromString(htmlText, 'text/html');
+            var styles = doc.querySelectorAll('style');
+            for (var i = 0; i < styles.length; i++) {
+              var s = document.createElement('style');
+              s.textContent = styles[i].textContent || '';
+              document.head.appendChild(s);
+            }
+            var scripts = doc.querySelectorAll('script[type="module"]');
+            for (var j = 0; j < scripts.length; j++) {
+              var sc = document.createElement('script');
+              sc.type = 'module';
+              sc.textContent = scripts[j].textContent || '';
+              document.body.appendChild(sc);
+            }
+          })
+          .catch(function (err) {
+            var root = document.getElementById('root');
+            if (root && !root.hasChildNodes()) {
+              root.innerHTML =
+                '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;font-family:sans-serif;text-align:center">' +
+                '<div><h1 style="font-size:20px;margin-bottom:8px">No se pudo cargar N-Food</h1>' +
+                '<p style="font-size:14px;color:#57534E">Asegurate de subir también <code>github-pages-index.html</code> junto a <code>index.html</code>.</p></div></div>';
+            }
+            console.error(err);
+          });
       })();
     </script>
     <!-- GITHUB_PAGES_ROOT_REDIRECT_END -->
