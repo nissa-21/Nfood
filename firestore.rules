@@ -58,6 +58,12 @@ service cloud.firestore {
         );
     }
 
+    function isSafeExternalLinkOrEmpty(url) {
+      return url is string
+        && url.size() <= 600
+        && (url == '' || url.lower().matches('^https://.+'));
+    }
+
     function isValidSlug(slug) {
       return slug is string
         && slug.size() >= 2
@@ -103,7 +109,10 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'id', 'name', 'slug', 'description', 'logo', 'banner',
           'whatsapp', 'address', 'hours', 'status', 'plan', 'trialEndsAt',
-          'ownerEmail', 'ownerUid', 'createdAt'
+          'ownerEmail', 'ownerUid', 'createdAt',
+          'isOpen', 'acceptDelivery', 'acceptPickup', 'deliveryFee', 'minOrderAmount', 'prepTimeLabel',
+          'acceptCash', 'acceptTransfer', 'mpEnabled', 'mpPaymentLink', 'mpAlias', 'mpTitular',
+          'promoCode', 'promoPercent'
         ])
         && isValidId(data.id)
         && data.name is string && data.name.size() >= 2 && data.name.size() <= 100
@@ -115,11 +124,25 @@ service cloud.firestore {
         && data.address is string && data.address.size() <= 200
         && data.hours is string && data.hours.size() <= 120
         && data.status in ['active', 'suspended']
-        && (!('plan' in data) || data.plan in ['trial', 'paid'])
+        && (!('plan' in data) || data.plan in ['trial', 'paid', 'pro'])
         && (!('trialEndsAt' in data) || data.trialEndsAt is number)
         && data.ownerEmail is string && data.ownerEmail.size() >= 5 && data.ownerEmail.size() <= 200
         && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
-        && data.createdAt is number;
+        && data.createdAt is number
+        && (!('isOpen' in data) || data.isOpen is bool)
+        && (!('acceptDelivery' in data) || data.acceptDelivery is bool)
+        && (!('acceptPickup' in data) || data.acceptPickup is bool)
+        && (!('deliveryFee' in data) || (data.deliveryFee is number && data.deliveryFee >= 0 && data.deliveryFee <= 500000))
+        && (!('minOrderAmount' in data) || (data.minOrderAmount is number && data.minOrderAmount >= 0 && data.minOrderAmount <= 1000000))
+        && (!('prepTimeLabel' in data) || (data.prepTimeLabel is string && data.prepTimeLabel.size() <= 60))
+        && (!('acceptCash' in data) || data.acceptCash is bool)
+        && (!('acceptTransfer' in data) || data.acceptTransfer is bool)
+        && (!('mpEnabled' in data) || data.mpEnabled is bool)
+        && (!('mpPaymentLink' in data) || isSafeExternalLinkOrEmpty(data.mpPaymentLink))
+        && (!('mpAlias' in data) || (data.mpAlias is string && data.mpAlias.size() <= 100))
+        && (!('mpTitular' in data) || (data.mpTitular is string && data.mpTitular.size() <= 120))
+        && (!('promoCode' in data) || (data.promoCode is string && data.promoCode.size() <= 30))
+        && (!('promoPercent' in data) || (data.promoPercent is number && data.promoPercent >= 0 && data.promoPercent <= 90));
     }
 
     function isValidCategory(data) {
@@ -132,7 +155,7 @@ service cloud.firestore {
 
     function isValidProduct(data) {
       return data.keys().hasAll(['id', 'storeId', 'categoryId', 'name', 'description', 'price', 'image', 'available'])
-        && data.keys().hasOnly(['id', 'storeId', 'categoryId', 'name', 'description', 'price', 'image', 'available'])
+        && data.keys().hasOnly(['id', 'storeId', 'categoryId', 'name', 'description', 'price', 'image', 'available', 'featured'])
         && isValidId(data.id)
         && isValidId(data.storeId)
         && isValidId(data.categoryId)
@@ -140,7 +163,8 @@ service cloud.firestore {
         && data.description is string && data.description.size() <= 500
         && data.price is number && data.price > 0 && data.price <= 10000000
         && isSafeUrl(data.image)
-        && data.available is bool;
+        && data.available is bool
+        && (!('featured' in data) || data.featured is bool);
     }
 
     function isValidOrder(data) {
@@ -150,7 +174,9 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'id', 'storeId', 'customerName', 'customerPhone',
-          'deliveryAddress', 'notes', 'items', 'total', 'status', 'createdAt'
+          'deliveryAddress', 'notes', 'items', 'total', 'status', 'createdAt',
+          'fulfillmentType', 'deliveryFee', 'discountAmount', 'promoCodeUsed',
+          'paymentMethod', 'paymentStatus'
         ])
         && isValidId(data.id)
         && isValidId(data.storeId)
@@ -162,16 +188,23 @@ service cloud.firestore {
         && data.items[0] is map
         && data.total is number && data.total > 0 && data.total <= 100000000
         && data.status in ['pending', 'preparing', 'ready', 'delivered', 'cancelled']
-        && data.createdAt is number;
+        && data.createdAt is number
+        && (!('fulfillmentType' in data) || data.fulfillmentType in ['delivery', 'pickup'])
+        && (!('deliveryFee' in data) || (data.deliveryFee is number && data.deliveryFee >= 0 && data.deliveryFee <= 500000))
+        && (!('discountAmount' in data) || (data.discountAmount is number && data.discountAmount >= 0 && data.discountAmount <= 10000000))
+        && (!('promoCodeUsed' in data) || (data.promoCodeUsed is string && data.promoCodeUsed.size() <= 30))
+        && (!('paymentMethod' in data) || data.paymentMethod in ['cash', 'transfer', 'mercadopago'])
+        && (!('paymentStatus' in data) || data.paymentStatus in ['pending', 'paid']);
     }
 
     function isValidSettings(data) {
       return data.keys().hasAll(['heroTitle', 'heroSubtitle', 'heroBanner', 'monthlyPrice'])
-        && data.keys().hasOnly(['heroTitle', 'heroSubtitle', 'heroBanner', 'monthlyPrice', 'adminWhatsapp', 'updatedAt'])
+        && data.keys().hasOnly(['heroTitle', 'heroSubtitle', 'heroBanner', 'monthlyPrice', 'proMonthlyPrice', 'adminWhatsapp', 'updatedAt'])
         && data.heroTitle is string && data.heroTitle.size() >= 3 && data.heroTitle.size() <= 140
         && data.heroSubtitle is string && data.heroSubtitle.size() >= 5 && data.heroSubtitle.size() <= 400
         && isSafeUrl(data.heroBanner)
-        && data.monthlyPrice is number && data.monthlyPrice >= 0 && data.monthlyPrice <= 100000
+        && data.monthlyPrice is number && data.monthlyPrice >= 0 && data.monthlyPrice <= 10000000
+        && (!('proMonthlyPrice' in data) || (data.proMonthlyPrice is number && data.proMonthlyPrice >= 0 && data.proMonthlyPrice <= 10000000))
         && (!('adminWhatsapp' in data) || isValidWhatsappOrEmpty(data.adminWhatsapp))
         && (!('updatedAt' in data) || data.updatedAt is number);
     }
@@ -198,7 +231,6 @@ service cloud.firestore {
       allow get: if isValidId(storeId);
       allow list: if true;
 
-      // New stores always start active with a 15-day free trial (max 16 days buffer for clock skew).
       allow create: if isSignedIn()
         && isValidId(storeId)
         && request.resource.data.id == storeId
@@ -215,7 +247,6 @@ service cloud.firestore {
           || request.resource.data.ownerEmail.lower() == request.auth.token.email.lower()
         );
 
-      // Store owners can only edit public profile fields; never status, plan, or trialEndsAt.
       allow update: if isSignedIn()
         && isValidId(storeId)
         && request.resource.data.id == storeId
@@ -225,7 +256,12 @@ service cloud.firestore {
           || (
             isOwnerOfStoreData(resource.data)
             && request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(['name', 'slug', 'description', 'logo', 'banner', 'whatsapp', 'address', 'hours'])
+              .hasOnly([
+                'name', 'slug', 'description', 'logo', 'banner', 'whatsapp', 'address', 'hours',
+                'isOpen', 'acceptDelivery', 'acceptPickup', 'deliveryFee', 'minOrderAmount', 'prepTimeLabel',
+                'acceptCash', 'acceptTransfer', 'mpEnabled', 'mpPaymentLink', 'mpAlias', 'mpTitular',
+                'promoCode', 'promoPercent'
+              ])
           )
         );
 
@@ -281,9 +317,6 @@ service cloud.firestore {
     }
 
     // ---- Orders ----
-    // Public get/list supports live order tracking without customer login.
-    // Before broad public launch, restrict `list` to store owners and admin
-    // so customer phone numbers and addresses cannot be enumerated.
     match /orders/{orderId} {
       allow get: if isValidId(orderId);
       allow list: if true;
@@ -292,14 +325,16 @@ service cloud.firestore {
         && request.resource.data.id == orderId
         && isValidOrder(request.resource.data)
         && request.resource.data.status == 'pending'
+        && (!('paymentStatus' in request.resource.data) || request.resource.data.paymentStatus == 'pending')
         && exists(/databases/$(database)/documents/stores/$(request.resource.data.storeId))
         && get(/databases/$(database)/documents/stores/$(request.resource.data.storeId)).data.status == 'active';
 
       allow update: if isSignedIn()
         && isValidId(orderId)
         && (isMasterAdmin() || isStoreOwner(resource.data.storeId))
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
-        && request.resource.data.status in ['pending', 'preparing', 'ready', 'delivered', 'cancelled'];
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'paymentStatus'])
+        && (!('status' in request.resource.data) || request.resource.data.status in ['pending', 'preparing', 'ready', 'delivered', 'cancelled'])
+        && (!('paymentStatus' in request.resource.data) || request.resource.data.paymentStatus in ['pending', 'paid']);
 
       allow delete: if isSignedIn()
         && isValidId(orderId)
