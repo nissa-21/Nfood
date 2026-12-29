@@ -109,6 +109,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'id', 'name', 'slug', 'description', 'logo', 'banner',
           'whatsapp', 'address', 'hours', 'status', 'plan', 'trialEndsAt',
+          'subscriptionPaidAt', 'subscriptionExpiresAt', 'lastPaymentId',
           'ownerEmail', 'ownerUid', 'createdAt',
           'isOpen', 'acceptDelivery', 'acceptPickup', 'deliveryFee', 'minOrderAmount', 'prepTimeLabel',
           'acceptCash', 'acceptTransfer', 'mpEnabled', 'mpPaymentLink', 'mpAlias', 'mpTitular',
@@ -126,6 +127,9 @@ service cloud.firestore {
         && data.status in ['active', 'suspended']
         && (!('plan' in data) || data.plan in ['trial', 'paid', 'pro'])
         && (!('trialEndsAt' in data) || data.trialEndsAt is number)
+        && (!('subscriptionPaidAt' in data) || data.subscriptionPaidAt is number)
+        && (!('subscriptionExpiresAt' in data) || data.subscriptionExpiresAt is number)
+        && (!('lastPaymentId' in data) || (data.lastPaymentId is string && data.lastPaymentId.size() <= 80))
         && data.ownerEmail is string && data.ownerEmail.size() >= 5 && data.ownerEmail.size() <= 200
         && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
         && data.createdAt is number
@@ -199,14 +203,35 @@ service cloud.firestore {
 
     function isValidSettings(data) {
       return data.keys().hasAll(['heroTitle', 'heroSubtitle', 'heroBanner', 'monthlyPrice'])
-        && data.keys().hasOnly(['heroTitle', 'heroSubtitle', 'heroBanner', 'monthlyPrice', 'proMonthlyPrice', 'adminWhatsapp', 'updatedAt'])
+        && data.keys().hasOnly([
+          'heroTitle', 'heroSubtitle', 'heroBanner', 'monthlyPrice',
+          'proMonthlyPrice', 'adminWhatsapp', 'basicMpPaymentLink', 'proMpPaymentLink',
+          'billingApiUrl', 'imageUploadApiUrl', 'updatedAt'
+        ])
         && data.heroTitle is string && data.heroTitle.size() >= 3 && data.heroTitle.size() <= 140
         && data.heroSubtitle is string && data.heroSubtitle.size() >= 5 && data.heroSubtitle.size() <= 400
         && isSafeUrl(data.heroBanner)
         && data.monthlyPrice is number && data.monthlyPrice >= 0 && data.monthlyPrice <= 10000000
         && (!('proMonthlyPrice' in data) || (data.proMonthlyPrice is number && data.proMonthlyPrice >= 0 && data.proMonthlyPrice <= 10000000))
         && (!('adminWhatsapp' in data) || isValidWhatsappOrEmpty(data.adminWhatsapp))
+        && (!('basicMpPaymentLink' in data) || isSafeExternalLinkOrEmpty(data.basicMpPaymentLink))
+        && (!('proMpPaymentLink' in data) || isSafeExternalLinkOrEmpty(data.proMpPaymentLink))
+        && (!('billingApiUrl' in data) || isSafeExternalLinkOrEmpty(data.billingApiUrl))
+        && (!('imageUploadApiUrl' in data) || isSafeExternalLinkOrEmpty(data.imageUploadApiUrl))
         && (!('updatedAt' in data) || data.updatedAt is number);
+    }
+
+    function isValidMenuSnapshot(data, slug) {
+      return data.keys().hasAll(['storeId', 'slug', 'store', 'categories', 'products', 'updatedAt'])
+        && data.keys().hasOnly(['storeId', 'slug', 'store', 'categories', 'products', 'updatedAt'])
+        && isValidId(data.storeId)
+        && data.slug == slug
+        && isValidSlug(data.slug)
+        && data.store is map
+        && data.store.id == data.storeId
+        && data.categories is list && data.categories.size() <= 100
+        && data.products is list && data.products.size() <= 200
+        && data.updatedAt is number;
     }
 
     // ---- Startup Connection Check ----
@@ -338,6 +363,27 @@ service cloud.firestore {
 
       allow delete: if isSignedIn()
         && isValidId(orderId)
+        && (isMasterAdmin() || isStoreOwner(resource.data.storeId));
+    }
+
+    // ---- Public Menu Snapshots (1-read storefront optimization) ----
+    match /menuSnapshots/{slug} {
+      allow get: if isValidSlug(slug);
+      allow list: if false;
+
+      allow create: if isSignedIn()
+        && isValidSlug(slug)
+        && isValidMenuSnapshot(request.resource.data, slug)
+        && (isMasterAdmin() || isStoreOwner(request.resource.data.storeId));
+
+      allow update: if isSignedIn()
+        && isValidSlug(slug)
+        && isValidMenuSnapshot(request.resource.data, slug)
+        && request.resource.data.storeId == resource.data.storeId
+        && (isMasterAdmin() || isStoreOwner(resource.data.storeId));
+
+      allow delete: if isSignedIn()
+        && isValidSlug(slug)
         && (isMasterAdmin() || isStoreOwner(resource.data.storeId));
     }
 
